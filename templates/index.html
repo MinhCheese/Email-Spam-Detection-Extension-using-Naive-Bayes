@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Spam Detector</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            background-color: #eef2f7;
+            transition: background 0.3s, color 0.3s;
+        }
+        .container {
+            margin-top: 50px;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+        .container:hover {
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+        }
+        textarea {
+            border-radius: 8px;
+            border: 1px solid #ced4da;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: #0056b3;
+        }
+        .history {
+            margin-top: 20px;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .list-group-item {
+            border-radius: 5px;
+        }
+        .footer {
+            margin-top: 20px;
+            text-align: center;
+            color: #6c757d;
+        }
+        .dark-mode {
+            background-color: #121212;
+            color: white;
+        }
+        .dark-mode .container {
+            background: #1e1e1e;
+            color: white;
+        }
+        .dark-mode .form-control {
+            background: #2b2b2b;
+            color: white;
+            border: 1px solid #555;
+        }
+        .dark-mode .btn-primary {
+            background-color: #4a90e2;
+        }
+        .dark-mode .btn-primary:hover {
+            background-color: #357ABD;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-center text-primary mb-4">📧 Email Spam Detector</h1>
+        <form method="POST" class="mb-4">
+            <div class="mb-3">
+                <label for="email_text" class="form-label">Enter Email Text</label>
+                <textarea class="form-control" id="email_text" name="email_text" rows="5" placeholder="Paste your email content here..."></textarea>
+                <label for="emailFile" class="form-label">📁 Upload Email File (.txt/.eml)</label>
+                <input class="form-control" type="file" id="emailFile" accept=".txt,.eml">
+            </div>
+            <button type="submit" class="btn btn-primary w-100">🚀 Check</button>
+        </form>
+
+        <!-- Hiển thị kết quả -->
+        {% if result %}
+            {% if result == "Spam" %}
+                <div class="alert alert-danger text-center fade-alert">
+                    <strong>Result:</strong> 🚨 {{ result }}
+                </div>
+            {% else %}
+                <div class="alert alert-success text-center fade-alert">
+                    <strong>Result:</strong> ✅ {{ result }}
+                </div>
+            {% endif %}
+        {% endif %}
+
+        <!-- Lịch sử email -->
+        {% if email_history %}
+        <div class="history">
+            <h5 class="text-secondary">📜 Recent Emails Checked:</h5>
+            <ul class="list-group">
+                {% for email in email_history[:5] %}
+                    <li class="list-group-item">
+                        <strong>Email:</strong> {{ email.Email[:50] }}... <br>
+                        <strong>Result:</strong> 
+                        {% if email.Result == "Spam" %}
+                            <span class="badge bg-danger">{{ email.Result }}</span>
+                        {% else %}
+                            <span class="badge bg-success">{{ email.Result }}</span>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="mt-4">
+            <h5 class="text-secondary">📊 Spam vs Ham Summary:</h5>
+            <canvas id="spamChart" width="600" height="300"></canvas>
+        </div>
+        {% endif %}
+
+        <!-- Nút Dark Mode -->
+        <button id="dark-mode-toggle" class="btn btn-outline-secondary mt-3 w-100">🌙 Dark Mode</button>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2024 Email Spam Detection. All rights reserved.</p>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // Tự động ẩn alert
+        setTimeout(() => {
+            let alerts = document.querySelectorAll('.fade-alert');
+            alerts.forEach(alert => {
+                alert.style.transition = "opacity 0.5s";
+                alert.style.opacity = "0";
+                setTimeout(() => alert.remove(), 500);
+            });
+        }, 5000);
+    
+        // Dark Mode
+        const toggleBtn = document.getElementById('dark-mode-toggle');
+        toggleBtn.addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+            toggleBtn.textContent = document.body.classList.contains('dark-mode') ? "☀️ Light Mode" : "🌙 Dark Mode";
+        });
+    
+        // 📂 Đọc file upload và hiển thị trong textarea
+        const fileInput = document.getElementById('emailFile');
+        const emailTextArea = document.getElementById('email_text');
+    
+        fileInput.addEventListener('change', function () {
+            const file = fileInput.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    emailTextArea.value = e.target.result;
+                };
+                reader.readAsText(file);
+            }
+        });
+    </script>    
+    <!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Dữ liệu từ Flask -->
+<script>
+    const spamCount = parseInt("{{ spam_count | default(0) }}");
+    const hamCount = parseInt("{{ ham_count | default(0) }}");
+</script>
+
+<!-- Biểu đồ -->
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const ctx = document.getElementById('spamChart').getContext('2d');
+        const spamChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['Spam', 'Ham'],
+                datasets: [{
+                    label: 'Email Classification',
+                    data: [spamCount, hamCount],
+                    backgroundColor: ['#dc3545', '#198754'],
+                    borderColor: ['#a7282b', '#126941'],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    },
+                    title: {
+                        display: true,
+                        text: 'Spam vs Ham Distribution'
+                    }
+                }
+            }
+        });
+    });
+</script>
+
+    
+</body>
+</html>

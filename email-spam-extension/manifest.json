@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Email Spam Checker",
+  "version": "1.0",
+  "description": "Kiểm tra email trong Gmail có phải spam không.",
+  "permissions": ["scripting", "activeTab"],
+  "host_permissions": ["https://mail.google.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://mail.google.com/*"],
+      "js": ["content_script.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
